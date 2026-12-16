@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(DoraController.class)
@@ -44,7 +45,7 @@ class DoraControllerTests {
 				  "deploymentsPerWeek": 0.93,
 				  "source": "releases"
 				}
-				""", org.springframework.test.json.JsonCompareMode.STRICT));
+				""", JsonCompareMode.STRICT));
 	}
 
 	@ParameterizedTest

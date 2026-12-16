@@ -13,7 +13,7 @@ Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard:
 
 ### Deployment Frequency (umgesetzt, #1)
 
-- Endpunkt: `GET /api/repos/{owner}/{repo}/dora/deployment-frequency?days=90` (`days` 1 bis 365).
+- Endpunkt: `GET /api/repos/{owner}/{repo}/dora/deployment-frequency?days=90` (`days` 1 bis 365; fehlt `days` oder ist es leer, gilt 90; andere ungültige Werte liefern 400).
 - Zeitraum `[to - days, to)`, `to` = jetzt in UTC (auf Sekunden gekürzt).
 - Als Deployment zählt ein Release mit `published_at` im Zeitraum; Entwürfe und Vorabversionen zählen nicht.
 - `deploymentsPerWeek = deployments / (days / 7)`, auf zwei Nachkommastellen gerundet (HALF_UP).
