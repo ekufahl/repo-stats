@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -17,6 +18,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.web.client.RestClient;
 
 /**
  * Testet den Client gegen einen lokalen HTTP-Server; die echte GitHub-API wird nie aufgerufen.
@@ -29,7 +32,7 @@ class GitHubClientTests {
 
 	private final List<HttpExchangeRecord> requests = new CopyOnWriteArrayList<>();
 
-	private final Map<String, Response> responses = new java.util.concurrent.ConcurrentHashMap<>();
+	private final Map<String, Response> responses = new ConcurrentHashMap<>();
 
 	@BeforeEach
 	void startServer() throws IOException {
@@ -54,7 +57,7 @@ class GitHubClientTests {
 				[{"tag_name":"v1","draft":true,"prerelease":false,"published_at":null}]
 				""", "<" + this.baseUrl + "/repositories/1/releases?per_page=100&page=1>; rel=\"prev\""));
 
-		List<GitHubRelease> releases = new GitHubClient(this.baseUrl, "").listReleases("owner", "repo");
+		List<GitHubRelease> releases = new GitHubClient(RestClient.builder(), this.baseUrl, "").listReleases("owner", "repo");
 
 		assertThat(releases).containsExactly(
 				new GitHubRelease("v2", false, false, Instant.parse("2026-12-01T10:00:00Z")),
@@ -68,7 +71,7 @@ class GitHubClientTests {
 				new Response(404, "{\"message\":\"Not Found\"}", null));
 
 		assertThatExceptionOfType(RepositoryNotFoundException.class)
-			.isThrownBy(() -> new GitHubClient(this.baseUrl, "").listReleases("owner", "missing"));
+			.isThrownBy(() -> new GitHubClient(RestClient.builder(), this.baseUrl, "").listReleases("owner", "missing"));
 	}
 
 	@Test
@@ -77,15 +80,28 @@ class GitHubClientTests {
 				new Response(403, "{\"message\":\"API rate limit exceeded\"}", null));
 
 		assertThatExceptionOfType(GitHubApiException.class)
-			.isThrownBy(() -> new GitHubClient(this.baseUrl, "secret-token").listReleases("owner", "repo"))
+			.isThrownBy(() -> new GitHubClient(RestClient.builder(), this.baseUrl, "secret-token").listReleases("owner", "repo"))
 			.satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("secret-token"));
+	}
+
+	@Test
+	void doesNotFollowPaginationLinkToOtherHost() {
+		int port = this.server.getAddress().getPort();
+		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[]",
+				"<http://localhost:" + port + "/repos/owner/repo/releases?page=2>; rel=\"next\""));
+
+		assertThatExceptionOfType(GitHubApiException.class)
+			.isThrownBy(() -> new GitHubClient(RestClient.builder(), this.baseUrl, "secret-token").listReleases("owner",
+					"repo"));
+		assertThat(this.requests).singleElement()
+			.satisfies(r -> assertThat(r.uri()).isEqualTo("/repos/owner/repo/releases?per_page=100"));
 	}
 
 	@Test
 	void sendsBearerTokenWhenConfigured() {
 		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[]", null));
 
-		new GitHubClient(this.baseUrl, "secret-token").listReleases("owner", "repo");
+		new GitHubClient(RestClient.builder(), this.baseUrl, "secret-token").listReleases("owner", "repo");
 
 		assertThat(this.requests).singleElement()
 			.satisfies(r -> assertThat(r.authorization()).isEqualTo("Bearer secret-token"));
@@ -95,7 +111,7 @@ class GitHubClientTests {
 	void sendsNoAuthorizationWithoutToken() {
 		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[]", null));
 
-		new GitHubClient(this.baseUrl, "").listReleases("owner", "repo");
+		new GitHubClient(RestClient.builder(), this.baseUrl, "").listReleases("owner", "repo");
 
 		assertThat(this.requests).singleElement().satisfies(r -> assertThat(r.authorization()).isNull());
 	}

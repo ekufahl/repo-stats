@@ -32,12 +32,13 @@ public class GitHubClient {
 
 	private final RestClient restClient;
 
-	private final String apiUrl;
+	private final URI apiUrl;
 
-	public GitHubClient(@Value("${github.api-url:https://api.github.com}") String apiUrl,
+	public GitHubClient(RestClient.Builder restClientBuilder,
+			@Value("${github.api-url:https://api.github.com}") String apiUrl,
 			@Value("${github.token:}") String token) {
-		this.apiUrl = apiUrl;
-		RestClient.Builder builder = RestClient.builder()
+		this.apiUrl = URI.create(apiUrl);
+		RestClient.Builder builder = restClientBuilder.clone()
 			.defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
 			.defaultHeader("X-GitHub-Api-Version", "2022-11-28")
 			.defaultStatusHandler(status -> status.isError(), (request, response) -> {
@@ -55,7 +56,7 @@ public class GitHubClient {
 	 * @throws RepositoryNotFoundException wenn GitHub 404 liefert
 	 */
 	public List<GitHubRelease> listReleases(String owner, String repo) {
-		URI next = UriComponentsBuilder.fromUriString(this.apiUrl)
+		URI next = UriComponentsBuilder.fromUri(this.apiUrl)
 			.path("/repos/{owner}/{repo}/releases")
 			.queryParam("per_page", PAGE_SIZE)
 			.buildAndExpand(owner, repo)
@@ -68,6 +69,10 @@ public class GitHubClient {
 				releases.addAll(response.getBody());
 			}
 			next = nextPage(response.getHeaders().getFirst(HttpHeaders.LINK));
+			if (next != null && !isSameOrigin(next)) {
+				// Das Token darf nur an die konfigurierte GitHub-API gehen.
+				throw new GitHubApiException("GitHub API returned a pagination link to a different host");
+			}
 		}
 		return releases;
 	}
@@ -81,6 +86,18 @@ public class GitHubClient {
 				throw new RepositoryNotFoundException(repository);
 			})
 			.toEntity(RELEASES);
+	}
+
+	private boolean isSameOrigin(URI uri) {
+		return this.apiUrl.getScheme().equalsIgnoreCase(uri.getScheme())
+				&& this.apiUrl.getHost().equalsIgnoreCase(uri.getHost()) && port(this.apiUrl) == port(uri);
+	}
+
+	private static int port(URI uri) {
+		if (uri.getPort() != -1) {
+			return uri.getPort();
+		}
+		return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
 	}
 
 	static URI nextPage(String linkHeader) {
