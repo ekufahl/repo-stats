@@ -1,0 +1,94 @@
+package de.kufahl.repostats.github;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+
+/**
+ * Zugriff auf die GitHub-REST-API.
+ */
+@Component
+public class GitHubClient {
+
+	static final int PAGE_SIZE = 100;
+
+	private static final Pattern NEXT_LINK = Pattern.compile("<([^>]+)>;\\s*rel=\"next\"");
+
+	private static final ParameterizedTypeReference<List<GitHubRelease>> RELEASES = new ParameterizedTypeReference<>() {
+	};
+
+	private final RestClient restClient;
+
+	private final String apiUrl;
+
+	public GitHubClient(@Value("${github.api-url:https://api.github.com}") String apiUrl,
+			@Value("${github.token:}") String token) {
+		this.apiUrl = apiUrl;
+		RestClient.Builder builder = RestClient.builder()
+			.defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
+			.defaultHeader("X-GitHub-Api-Version", "2022-11-28")
+			.defaultStatusHandler(status -> status.isError(), (request, response) -> {
+				// Keine Request-Header in die Meldung aufnehmen, damit das Token nie geloggt wird.
+				throw new GitHubApiException("GitHub API responded with " + response.getStatusCode().value());
+			});
+		if (StringUtils.hasText(token)) {
+			builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+		}
+		this.restClient = builder.build();
+	}
+
+	/**
+	 * Liest alle Releases eines Repositories, Seite für Seite über den {@code Link}-Header.
+	 * @throws RepositoryNotFoundException wenn GitHub 404 liefert
+	 */
+	public List<GitHubRelease> listReleases(String owner, String repo) {
+		URI next = UriComponentsBuilder.fromUriString(this.apiUrl)
+			.path("/repos/{owner}/{repo}/releases")
+			.queryParam("per_page", PAGE_SIZE)
+			.buildAndExpand(owner, repo)
+			.encode()
+			.toUri();
+		List<GitHubRelease> releases = new ArrayList<>();
+		while (next != null) {
+			ResponseEntity<List<GitHubRelease>> response = fetch(next, owner + "/" + repo);
+			if (response.getBody() != null) {
+				releases.addAll(response.getBody());
+			}
+			next = nextPage(response.getHeaders().getFirst(HttpHeaders.LINK));
+		}
+		return releases;
+	}
+
+	private ResponseEntity<List<GitHubRelease>> fetch(URI uri, String repository) {
+		return this.restClient.get()
+			.uri(uri)
+			.accept(MediaType.APPLICATION_JSON)
+			.retrieve()
+			.onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (request, response) -> {
+				throw new RepositoryNotFoundException(repository);
+			})
+			.toEntity(RELEASES);
+	}
+
+	static URI nextPage(String linkHeader) {
+		if (linkHeader == null) {
+			return null;
+		}
+		Matcher matcher = NEXT_LINK.matcher(linkHeader);
+		return matcher.find() ? URI.create(matcher.group(1)) : null;
+	}
+
+}
