@@ -1,0 +1,29 @@
+name: Spezifikation
+description: Eine Änderung, die ein Agent oder Mensch umsetzen soll
+labels: [spec]
+body:
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Ziel
+      description: Was soll danach möglich sein, und warum?
+    validations:
+      required: true
+  - type: textarea
+    id: akzeptanzkriterien
+    attributes:
+      label: Akzeptanzkriterien
+      description: Prüfbare Aussagen, je eine Zeile. Zu jedem Kriterium gehört mindestens ein Test.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: nicht-ziele
+    attributes:
+      label: Nicht Teil dieses Issues
+  - type: textarea
+    id: hinweise
+    attributes:
+      label: Technische Hinweise
+      description: Betroffene Klassen, API-Endpunkte, Datenquellen, offene Fragen

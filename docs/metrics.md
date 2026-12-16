@@ -1,0 +1,21 @@
+# Metriken
+
+Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard: die letzten 90 Tage, UTC).
+
+## DORA
+
+| Metrik | Definition in diesem Projekt | Datenquelle |
+|---|---|---|
+| Deployment Frequency | Anzahl Deployments pro Zeitraum, zusätzlich pro Woche | GitHub Releases (Standard); später konfigurierbar: Deployments-API oder Workflow-Runs |
+| Lead Time for Changes | Median der Zeit vom ersten Commit eines gemergten PR bis zum ersten Deployment, das ihn enthält | Pull Requests, Commits, Releases |
+| Change Failure Rate | Anteil der Deployments, auf die eine Korrektur folgt (Revert, Hotfix-Release oder Issue mit Label `incident`) | Releases, PRs, Issues |
+| Failed Deployment Recovery Time | Median der Zeit vom fehlerhaften Deployment bis zum Deployment, das es behebt | wie Change Failure Rate |
+
+## Ergänzende Kennzahlen
+
+- PR-Durchlaufzeit: Öffnen bis Merge
+- Zeit bis zum ersten Review
+- PR-Größe: geänderte Zeilen
+- Durchsatz: gemergte PRs pro Woche
+
+Offene Fragen werden in den jeweiligen Issues geklärt und hier nachgetragen.
