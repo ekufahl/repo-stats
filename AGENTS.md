@@ -22,10 +22,18 @@ Jede Änderung beginnt mit einem GitHub-Issue (Spezifikation mit Akzeptanzkriter
 5. Kleine, sinnvolle Commits; Commit-Nachrichten auf Englisch im Imperativ.
 6. Branch pushen und PR öffnen: `gh pr create --fill`, im Text `Closes #<nr>` und eine kurze Beschreibung, wie die
    Akzeptanzkriterien erfüllt und getestet sind.
+7. Auf Reviews antworten: Zu jedem Punkt kurz begründen, warum er übernommen wird oder nicht. Abwägungen (z.B. neue
+   Abhängigkeiten, Mehraufwand) ausdrücklich nennen. Bei Widerspruch begründen statt stillschweigend umsetzen.
+8. Kommentare an Codezeilen (Review-Threads) im jeweiligen Thread beantworten: umgesetzt mit Commit-Hash oder
+   begründet abgelehnt.
+   `gh pr view --comments` zeigt Zeilenkommentare nicht vollständig, deshalb über die API:
+   - lesen: `gh api --paginate repos/{owner}/{repo}/pulls/<nr>/comments`
+   - antworten: `gh api repos/{owner}/{repo}/pulls/<nr>/comments/<comment-id>/replies -f body='…'`
 
 Niemals:
 - direkt auf `main` committen oder pushen
 - einen PR mergen (das macht ein Mensch)
+- Review-Threads auflösen (das macht der Reviewer bzw. der Mensch, der merged)
 - Tests abschwächen, auskommentieren oder überspringen, um den Build grün zu bekommen
 - Secrets oder Tokens in Code, Tests oder Logs schreiben
 
