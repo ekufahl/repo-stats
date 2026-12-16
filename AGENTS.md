@@ -22,6 +22,8 @@ Jede Änderung beginnt mit einem GitHub-Issue (Spezifikation mit Akzeptanzkriter
 5. Kleine, sinnvolle Commits; Commit-Nachrichten auf Englisch im Imperativ.
 6. Branch pushen und PR öffnen: `gh pr create --fill`, im Text `Closes #<nr>` und eine kurze Beschreibung, wie die
    Akzeptanzkriterien erfüllt und getestet sind.
+7. Auf Reviews antworten: Zu jedem Punkt kurz begründen, warum er übernommen wird oder nicht. Abwägungen (z.B. neue
+   Abhängigkeiten, Mehraufwand) ausdrücklich nennen. Bei Widerspruch begründen statt stillschweigend umsetzen.
 
 Niemals:
 - direkt auf `main` committen oder pushen
