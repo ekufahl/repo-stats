@@ -27,7 +27,7 @@ Jede Änderung beginnt mit einem GitHub-Issue (Spezifikation mit Akzeptanzkriter
 8. Kommentare an Codezeilen (Review-Threads) im jeweiligen Thread beantworten: umgesetzt mit Commit-Hash oder
    begründet abgelehnt.
    `gh pr view --comments` zeigt Zeilenkommentare nicht vollständig, deshalb über die API:
-   - lesen: `gh api repos/{owner}/{repo}/pulls/<nr>/comments`
+   - lesen: `gh api --paginate repos/{owner}/{repo}/pulls/<nr>/comments`
    - antworten: `gh api repos/{owner}/{repo}/pulls/<nr>/comments/<comment-id>/replies -f body='…'`
 
 Niemals:
