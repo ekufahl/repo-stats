@@ -25,7 +25,7 @@ Jede Änderung beginnt mit einem GitHub-Issue (Spezifikation mit Akzeptanzkriter
 7. Auf Reviews antworten: Zu jedem Punkt kurz begründen, warum er übernommen wird oder nicht. Abwägungen (z.B. neue
    Abhängigkeiten, Mehraufwand) ausdrücklich nennen. Bei Widerspruch begründen statt stillschweigend umsetzen.
 8. Kommentare an Codezeilen (Review-Threads) im jeweiligen Thread beantworten: umgesetzt mit Commit-Hash oder
-   begründet abgelehnt. Threads nicht selbst auflösen; das macht der Reviewer bzw. der Mensch, der merged.
+   begründet abgelehnt.
    `gh pr view --comments` zeigt Zeilenkommentare nicht vollständig, deshalb über die API:
    - lesen: `gh api repos/{owner}/{repo}/pulls/<nr>/comments`
    - antworten: `gh api repos/{owner}/{repo}/pulls/<nr>/comments/<comment-id>/replies -f body='…'`
