@@ -22,8 +22,10 @@ Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard:
 
 - Repository nicht gefunden: 404.
 - Fehlerantwort von GitHub oder Netzwerkfehler (z.B. Verbindung abgelehnt, Host unbekannt): 502.
-- Keine Antwort innerhalb von `github.connect-timeout` (Standard `5s`) bzw. `github.read-timeout` (Standard `30s`,
-  je HTTP-Anfrage, also je Seite): 504. Überschreibbar z.B. über `GITHUB_CONNECTTIMEOUT` und `GITHUB_READTIMEOUT`.
+- Keine Verbindung innerhalb von `github.connect-timeout` (Standard `5s`) oder Antwort nicht vollständig gelesen
+  innerhalb von `github.read-timeout` (Standard `30s`, ab Absenden der Anfrage bis einschließlich Body, je Seite der
+  Paginierung): 504. Überschreibbar z.B. über `GITHUB_CONNECTTIMEOUT` und `GITHUB_READTIMEOUT`; beide Werte müssen
+  positiv sein.
 
 ## Ergänzende Kennzahlen
 

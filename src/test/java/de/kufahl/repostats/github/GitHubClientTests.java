@@ -142,6 +142,24 @@ class GitHubClientTests {
 	}
 
 	@Test
+	void slowBodyThrowsTimeoutException() {
+		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[]", null, false, true));
+
+		long start = System.nanoTime();
+		assertThatExceptionOfType(GitHubTimeoutException.class)
+			.isThrownBy(() -> client("", Duration.ofMillis(200)).listReleases("owner", "repo"));
+		assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+	}
+
+	@Test
+	void brokenBodyThrowsApiException() {
+		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[", null, false, false, true));
+
+		assertThatExceptionOfType(GitHubApiException.class)
+			.isThrownBy(() -> client("", Duration.ofSeconds(5)).listReleases("owner", "repo"));
+	}
+
+	@Test
 	void readTimeoutAppliesPerPage() {
 		String page2 = this.baseUrl + "/repos/owner/repo/releases?per_page=100&page=2";
 		this.responses.put("/repos/owner/repo/releases?per_page=100",
@@ -199,27 +217,56 @@ class GitHubClientTests {
 		this.requests.add(new HttpExchangeRecord(key, exchange.getRequestHeaders().getFirst("Authorization")));
 		Response response = this.responses.getOrDefault(key, new Response(500, "{}", null));
 		if (response.slow()) {
-			try {
-				this.releaseSlowResponses.await(5, TimeUnit.SECONDS);
-			}
-			catch (InterruptedException ex) {
-				Thread.currentThread().interrupt();
-			}
+			awaitRelease();
 		}
 		byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
 		exchange.getResponseHeaders().add("Content-Type", "application/json");
 		if (response.link() != null) {
 			exchange.getResponseHeaders().add("Link", response.link());
 		}
+		if (response.truncated()) {
+			// Längere Länge ankündigen als gesendet wird, dann Verbindung schließen.
+			exchange.sendResponseHeaders(response.status(), body.length + 100);
+			exchange.getResponseBody().write(body);
+			exchange.close();
+			return;
+		}
 		exchange.sendResponseHeaders(response.status(), body.length);
+		if (response.slowBody()) {
+			exchange.getResponseBody().flush();
+			awaitRelease();
+		}
 		exchange.getResponseBody().write(body);
 		exchange.close();
 	}
 
-	private record Response(int status, String body, String link, boolean slow) {
+	private void awaitRelease() {
+		try {
+			this.releaseSlowResponses.await(5, TimeUnit.SECONDS);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/**
+	 * @param slow Antwort erst nach Testende senden
+	 * @param slowBody Header sofort senden, Body erst nach Testende
+	 * @param truncated Verbindung mitten im Body schließen
+	 */
+	private record Response(int status, String body, String link, boolean slow, boolean slowBody,
+			boolean truncated) {
 
 		Response(int status, String body, String link) {
-			this(status, body, link, false);
+			this(status, body, link, false, false, false);
+		}
+
+		Response(int status, String body, String link, boolean slow) {
+			this(status, body, link, slow, false, false);
+		}
+
+		Response(int status, String body, String link, boolean slow, boolean slowBody) {
+			this(status, body, link, slow, slowBody, false);
 		}
 
 	}

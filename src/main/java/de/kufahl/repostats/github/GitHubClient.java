@@ -1,9 +1,11 @@
 package de.kufahl.repostats.github;
 
+import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -38,8 +41,11 @@ public class GitHubClient {
 
 	private final URI apiUrl;
 
+	private final Duration readTimeout;
+
 	public GitHubClient(RestClient.Builder restClientBuilder, GitHubProperties properties) {
 		this.apiUrl = properties.apiUrl();
+		this.readTimeout = properties.readTimeout();
 		// Eigene Request-Factory nur für diesen Client, damit die Timeouts nicht global gelten.
 		RestClient.Builder builder = restClientBuilder.clone()
 			.requestFactory(requestFactory(properties))
@@ -90,6 +96,7 @@ public class GitHubClient {
 	}
 
 	private ResponseEntity<List<GitHubRelease>> fetch(URI uri, String repository) {
+		long start = System.nanoTime();
 		try {
 			return this.restClient.get()
 				.uri(uri)
@@ -107,6 +114,17 @@ public class GitHubClient {
 			}
 			throw new GitHubApiException("GitHub API is not reachable", ex);
 		}
+		catch (RestClientException ex) {
+			if (!hasCause(ex, IOException.class)) {
+				throw ex;
+			}
+			// Läuft der Read-Timeout beim Lesen des Bodys ab, schließt Spring nur den Stream; die Ursache ist dann
+			// eine allgemeine IOException. Ein Timeout liegt vor, wenn die Anfrage den Read-Timeout erreicht hat.
+			if (Duration.ofNanos(System.nanoTime() - start).compareTo(this.readTimeout) >= 0) {
+				throw new GitHubTimeoutException("GitHub API did not respond in time", ex);
+			}
+			throw new GitHubApiException("GitHub API response could not be read", ex);
+		}
 	}
 
 	/**
@@ -114,8 +132,12 @@ public class GitHubClient {
 	 * {@link java.net.http.HttpConnectTimeoutException} ist eine {@link HttpTimeoutException}.
 	 */
 	static boolean isTimeout(Throwable ex) {
+		return hasCause(ex, HttpTimeoutException.class) || hasCause(ex, SocketTimeoutException.class);
+	}
+
+	private static boolean hasCause(Throwable ex, Class<? extends Throwable> type) {
 		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-			if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+			if (type.isInstance(cause)) {
 				return true;
 			}
 		}
