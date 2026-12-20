@@ -18,6 +18,15 @@ Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard:
 - Als Deployment zählt ein Release mit `published_at` im Zeitraum; Entwürfe und Vorabversionen zählen nicht.
 - `deploymentsPerWeek = deployments / (days / 7)`, auf zwei Nachkommastellen gerundet (HALF_UP).
 
+## Fehler beim Zugriff auf GitHub
+
+- Repository nicht gefunden: 404.
+- Fehlerantwort von GitHub oder Netzwerkfehler (z.B. Verbindung abgelehnt, Host unbekannt): 502.
+- Keine Verbindung innerhalb von `github.connect-timeout` (Standard `5s`) oder Antwort nicht vollständig gelesen
+  innerhalb von `github.read-timeout` (Standard `30s`, ab Absenden der Anfrage bis einschließlich Body, je Seite der
+  Paginierung): 504. Überschreibbar z.B. über `GITHUB_CONNECTTIMEOUT` und `GITHUB_READTIMEOUT`; beide Werte müssen
+  positiv sein.
+
 ## Ergänzende Kennzahlen
 
 - PR-Durchlaufzeit: Öffnen bis Merge

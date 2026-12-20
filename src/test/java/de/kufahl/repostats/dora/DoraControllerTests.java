@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 
+import de.kufahl.repostats.github.GitHubApiException;
+import de.kufahl.repostats.github.GitHubTimeoutException;
 import de.kufahl.repostats.github.RepositoryNotFoundException;
 
 import org.junit.jupiter.api.Test;
@@ -78,6 +80,22 @@ class DoraControllerTests {
 			.willThrow(new RepositoryNotFoundException("owner/repo"));
 
 		this.mvc.perform(get(URL)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void gitHubTimeoutReturns504() throws Exception {
+		given(this.service.deploymentFrequency("owner", "repo", 90))
+			.willThrow(new GitHubTimeoutException("GitHub API did not respond in time", null));
+
+		this.mvc.perform(get(URL)).andExpect(status().isGatewayTimeout());
+	}
+
+	@Test
+	void gitHubNotReachableReturns502() throws Exception {
+		given(this.service.deploymentFrequency("owner", "repo", 90))
+			.willThrow(new GitHubApiException("GitHub API is not reachable", null));
+
+		this.mvc.perform(get(URL)).andExpect(status().isBadGateway());
 	}
 
 }
