@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Einstellungen für den {@link GitHubClient} ({@code github.*}). Die Standardwerte stehen in
+ * Einstellungen für den {@link GitHubClient} ({@code repo-stats.github.*}). Die Standardwerte stehen in
  * {@code application.properties}.
  *
  * @param apiUrl Basis-URL der GitHub-API
@@ -18,13 +18,13 @@ import org.springframework.validation.annotation.Validated;
  * @param readTimeout maximale Zeit für eine einzelne HTTP-Anfrage (je Seite bei der Paginierung)
  */
 @Validated
-@ConfigurationProperties("github")
+@ConfigurationProperties("repo-stats.github")
 public record GitHubProperties(@NotNull URI apiUrl, String token, @NotNull Duration connectTimeout,
 		@NotNull Duration readTimeout) {
 
 	public GitHubProperties {
-		requirePositive("github.connect-timeout", connectTimeout);
-		requirePositive("github.read-timeout", readTimeout);
+		requirePositive("repo-stats.github.connect-timeout", connectTimeout);
+		requirePositive("repo-stats.github.read-timeout", readTimeout);
 	}
 
 	private static void requirePositive(String name, Duration value) {
