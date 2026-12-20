@@ -22,10 +22,21 @@ Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard:
 
 - Repository nicht gefunden: 404.
 - Fehlerantwort von GitHub oder Netzwerkfehler (z.B. Verbindung abgelehnt, Host unbekannt): 502.
-- Keine Verbindung innerhalb von `github.connect-timeout` (Standard `5s`) oder Antwort nicht vollständig gelesen
-  innerhalb von `github.read-timeout` (Standard `30s`, ab Absenden der Anfrage bis einschließlich Body, je Seite der
-  Paginierung): 504. Überschreibbar z.B. über `GITHUB_CONNECTTIMEOUT` und `GITHUB_READTIMEOUT`; beide Werte müssen
-  positiv sein.
+- Keine Verbindung innerhalb von `repo-stats.github.connect-timeout` (Standard `5s`) oder Antwort nicht vollständig
+  gelesen innerhalb von `repo-stats.github.read-timeout` (Standard `30s`, ab Absenden der Anfrage bis einschließlich
+  Body, je Seite der Paginierung): 504. Beide Werte müssen positiv sein.
+
+## Konfiguration
+
+| Property | Standard | Umgebungsvariable |
+|---|---|---|
+| `repo-stats.github.api-url` | `https://api.github.com` | `REPOSTATS_GITHUB_APIURL` |
+| `repo-stats.github.token` | leer (anonyme Anfragen) | `REPOSTATS_GITHUB_TOKEN`, sonst `GITHUB_TOKEN` |
+| `repo-stats.github.connect-timeout` | `5s` | `REPOSTATS_GITHUB_CONNECTTIMEOUT` |
+| `repo-stats.github.read-timeout` | `30s` | `REPOSTATS_GITHUB_READTIMEOUT` |
+
+Der eigene Präfix verhindert, dass von GitHub Actions gesetzte `GITHUB_*`-Variablen (z.B. `GITHUB_API_URL`) die
+Konfiguration ändern. Nur das Token wird bewusst auch aus `GITHUB_TOKEN` gelesen.
 
 ## Ergänzende Kennzahlen
 
