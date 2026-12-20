@@ -1,19 +1,23 @@
 package de.kufahl.repostats.github;
 
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -34,21 +38,29 @@ public class GitHubClient {
 
 	private final URI apiUrl;
 
-	public GitHubClient(RestClient.Builder restClientBuilder,
-			@Value("${github.api-url:https://api.github.com}") String apiUrl,
-			@Value("${github.token:}") String token) {
-		this.apiUrl = URI.create(apiUrl);
+	public GitHubClient(RestClient.Builder restClientBuilder, GitHubProperties properties) {
+		this.apiUrl = properties.apiUrl();
+		// Eigene Request-Factory nur für diesen Client, damit die Timeouts nicht global gelten.
 		RestClient.Builder builder = restClientBuilder.clone()
+			.requestFactory(requestFactory(properties))
 			.defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
 			.defaultHeader("X-GitHub-Api-Version", "2022-11-28")
 			.defaultStatusHandler(status -> status.isError(), (request, response) -> {
 				// Keine Request-Header in die Meldung aufnehmen, damit das Token nie geloggt wird.
 				throw new GitHubApiException("GitHub API responded with " + response.getStatusCode().value());
 			});
-		if (StringUtils.hasText(token)) {
-			builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+		if (StringUtils.hasText(properties.token())) {
+			builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.token());
 		}
 		this.restClient = builder.build();
+	}
+
+	static JdkClientHttpRequestFactory requestFactory(GitHubProperties properties) {
+		HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
+		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+		// Gilt je HTTP-Anfrage, also je Seite bei der Paginierung.
+		requestFactory.setReadTimeout(properties.readTimeout());
+		return requestFactory;
 	}
 
 	/**
@@ -78,14 +90,36 @@ public class GitHubClient {
 	}
 
 	private ResponseEntity<List<GitHubRelease>> fetch(URI uri, String repository) {
-		return this.restClient.get()
-			.uri(uri)
-			.accept(MediaType.APPLICATION_JSON)
-			.retrieve()
-			.onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (request, response) -> {
-				throw new RepositoryNotFoundException(repository);
-			})
-			.toEntity(RELEASES);
+		try {
+			return this.restClient.get()
+				.uri(uri)
+				.accept(MediaType.APPLICATION_JSON)
+				.retrieve()
+				.onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (request, response) -> {
+					throw new RepositoryNotFoundException(repository);
+				})
+				.toEntity(RELEASES);
+		}
+		catch (ResourceAccessException ex) {
+			// Meldungen ohne Request-Header, damit das Token nie geloggt wird.
+			if (isTimeout(ex)) {
+				throw new GitHubTimeoutException("GitHub API did not respond in time", ex);
+			}
+			throw new GitHubApiException("GitHub API is not reachable", ex);
+		}
+	}
+
+	/**
+	 * Unterscheidet Timeouts an der Ursache, nicht an der Fehlermeldung.
+	 * {@link java.net.http.HttpConnectTimeoutException} ist eine {@link HttpTimeoutException}.
+	 */
+	static boolean isTimeout(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+			if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private boolean isSameOrigin(URI uri) {
