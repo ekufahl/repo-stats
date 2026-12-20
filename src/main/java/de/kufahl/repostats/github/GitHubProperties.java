@@ -22,6 +22,17 @@ import org.springframework.validation.annotation.Validated;
 public record GitHubProperties(@NotNull URI apiUrl, String token, @NotNull Duration connectTimeout,
 		@NotNull Duration readTimeout) {
 
+	public GitHubProperties {
+		requirePositive("github.connect-timeout", connectTimeout);
+		requirePositive("github.read-timeout", readTimeout);
+	}
+
+	private static void requirePositive(String name, Duration value) {
+		if (value != null && !value.isPositive()) {
+			throw new IllegalArgumentException(name + " must be positive, but was " + value);
+		}
+	}
+
 	@Override
 	public String toString() {
 		// Das Token nie ausgeben, auch nicht versehentlich über toString().
