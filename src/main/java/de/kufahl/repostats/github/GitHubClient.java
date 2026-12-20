@@ -28,7 +28,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  * Zugriff auf die GitHub-REST-API.
  */
 @Component
-public class GitHubClient {
+public class GitHubClient implements AutoCloseable {
 
 	static final int PAGE_SIZE = 100;
 
@@ -36,6 +36,8 @@ public class GitHubClient {
 
 	private static final ParameterizedTypeReference<List<GitHubRelease>> RELEASES = new ParameterizedTypeReference<>() {
 	};
+
+	private final HttpClient httpClient;
 
 	private final RestClient restClient;
 
@@ -46,9 +48,10 @@ public class GitHubClient {
 	public GitHubClient(RestClient.Builder restClientBuilder, GitHubProperties properties) {
 		this.apiUrl = properties.apiUrl();
 		this.readTimeout = properties.readTimeout();
+		this.httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
 		// Eigene Request-Factory nur für diesen Client, damit die Timeouts nicht global gelten.
 		RestClient.Builder builder = restClientBuilder.clone()
-			.requestFactory(requestFactory(properties))
+			.requestFactory(requestFactory(this.httpClient, properties.readTimeout()))
 			.defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
 			.defaultHeader("X-GitHub-Api-Version", "2022-11-28")
 			.defaultStatusHandler(status -> status.isError(), (request, response) -> {
@@ -61,12 +64,20 @@ public class GitHubClient {
 		this.restClient = builder.build();
 	}
 
-	static JdkClientHttpRequestFactory requestFactory(GitHubProperties properties) {
-		HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
+	private static JdkClientHttpRequestFactory requestFactory(HttpClient httpClient, Duration readTimeout) {
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		// Gilt je HTTP-Anfrage, also je Seite bei der Paginierung.
-		requestFactory.setReadTimeout(properties.readTimeout());
+		requestFactory.setReadTimeout(readTimeout);
 		return requestFactory;
+	}
+
+	/**
+	 * Schließt den zugrunde liegenden {@link HttpClient} samt Verbindungen und Threads. Spring ruft das beim
+	 * Herunterfahren des Anwendungskontexts auf.
+	 */
+	@Override
+	public void close() {
+		this.httpClient.close();
 	}
 
 	/**

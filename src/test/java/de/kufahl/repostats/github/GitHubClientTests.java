@@ -43,6 +43,9 @@ class GitHubClientTests {
 
 	private final Map<String, Response> responses = new ConcurrentHashMap<>();
 
+	/** Im Test erzeugte Clients, die nach dem Test geschlossen werden. */
+	private final List<GitHubClient> clients = new CopyOnWriteArrayList<>();
+
 	/** Hält langsame Antworten zurück, bis der Test vorbei ist. */
 	private final CountDownLatch releaseSlowResponses = new CountDownLatch(1);
 
@@ -57,6 +60,7 @@ class GitHubClientTests {
 	@AfterEach
 	void stopServer() {
 		this.releaseSlowResponses.countDown();
+		this.clients.forEach(GitHubClient::close);
 		this.server.stop(0);
 	}
 
@@ -177,11 +181,22 @@ class GitHubClientTests {
 		try (ServerSocket socket = new ServerSocket(0)) {
 			freePort = socket.getLocalPort();
 		}
-		GitHubClient client = new GitHubClient(RestClient.builder(), new GitHubProperties(
-				URI.create("http://127.0.0.1:" + freePort), "secret-token", Duration.ofSeconds(1), Duration.ofSeconds(1)));
+		GitHubClient client = register(new GitHubClient(RestClient.builder(), new GitHubProperties(
+				URI.create("http://127.0.0.1:" + freePort), "secret-token", Duration.ofSeconds(1), Duration.ofSeconds(1))));
 
 		assertThatExceptionOfType(GitHubApiException.class).isThrownBy(() -> client.listReleases("owner", "repo"))
 			.isNot(containingToken());
+	}
+
+	@Test
+	void closedClientSendsNoRequests() {
+		this.responses.put("/repos/owner/repo/releases?per_page=100", new Response(200, "[]", null));
+		GitHubClient client = client("");
+
+		client.close();
+
+		assertThatExceptionOfType(GitHubApiException.class).isThrownBy(() -> client.listReleases("owner", "repo"));
+		assertThat(this.requests).isEmpty();
 	}
 
 	@Test
@@ -197,8 +212,13 @@ class GitHubClientTests {
 	}
 
 	private GitHubClient client(String token, Duration readTimeout) {
-		return new GitHubClient(RestClient.builder(),
-				new GitHubProperties(URI.create(this.baseUrl), token, Duration.ofSeconds(5), readTimeout));
+		return register(new GitHubClient(RestClient.builder(),
+				new GitHubProperties(URI.create(this.baseUrl), token, Duration.ofSeconds(5), readTimeout)));
+	}
+
+	private GitHubClient register(GitHubClient client) {
+		this.clients.add(client);
+		return client;
 	}
 
 	private static Condition<Throwable> containingToken() {
