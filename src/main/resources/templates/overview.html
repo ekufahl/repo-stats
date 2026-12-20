@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title th:text="${repository != null} ? ${repository.fullName()} + ' – repo-stats' : 'repo-stats'">repo-stats</title>
+	<link rel="stylesheet" th:href="@{/css/overview.css}" href="/css/overview.css">
+</head>
+<body>
+<main>
+	<h1>repo-stats</h1>
+	<p>Kennzahlen eines öffentlichen GitHub-Repositories.</p>
+
+	<form method="get" th:action="@{/}" action="/">
+		<label for="repo">Repository</label>
+		<input id="repo" name="repo" type="text" th:value="${repo}"
+				placeholder="https://github.com/spring-projects/spring-boot" required autofocus>
+		<label for="days">Zeitraum</label>
+		<select id="days" name="days">
+			<option th:each="option : ${dayOptions}" th:value="${option}" th:text="${option} + ' Tage'"
+					th:selected="${option == days}">90 Tage</option>
+		</select>
+		<button type="submit">Anzeigen</button>
+	</form>
+
+	<p class="error" role="alert" th:if="${error != null}" th:text="${error}">Fehlermeldung</p>
+
+	<section th:if="${deploymentFrequency != null}">
+		<h2>
+			<a th:href="${repository.htmlUrl()}" th:text="${repository.fullName()}">owner/repo</a>
+		</h2>
+		<p class="period">
+			Zeitraum: <span th:text="${deploymentFrequency.from()}">17.09.2026</span>
+			bis <span th:text="${deploymentFrequency.to()}">16.12.2026</span> (UTC)
+		</p>
+
+		<article class="metric" id="deployment-frequency">
+			<h3>Deployment Frequency</h3>
+			<dl>
+				<dt>Deployments</dt>
+				<dd th:text="${deploymentFrequency.deployments()}">12</dd>
+				<dt>Deployments pro Woche</dt>
+				<dd th:text="${deploymentFrequency.deploymentsPerWeek()}">0,93</dd>
+				<dt>Quelle</dt>
+				<dd th:text="${deploymentFrequency.source()}">GitHub-Releases</dd>
+			</dl>
+		</article>
+	</section>
+</main>
+</body>
+</html>

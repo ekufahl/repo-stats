@@ -18,6 +18,16 @@ Alle Metriken werden für ein Repository und einen Zeitraum berechnet (Standard:
 - Als Deployment zählt ein Release mit `published_at` im Zeitraum; Entwürfe und Vorabversionen zählen nicht.
 - `deploymentsPerWeek = deployments / (days / 7)`, auf zwei Nachkommastellen gerundet (HALF_UP).
 
+## Weboberfläche (#6)
+
+- `GET /?repo=…&days=…` zeigt die Kennzahlen eines Repositories als HTML-Seite, z.B.
+  `/?repo=spring-projects/spring-boot&days=90`. `repo` darf eine GitHub-URL (`https://github.com/owner/repo`, auch
+  `http://`, `www.`, ohne Schema, mit `/`, `.git`, weiteren Pfadteilen, Query oder Fragment) oder `owner/repo` sein.
+- Zeitraum zur Auswahl 30, 90 (Standard) oder 365 Tage; über die URL ist jeder Wert von 1 bis 365 möglich.
+- Zahlen und Datumsangaben immer im deutschen Format (`0,93`, `17.09.2026`), Datum in UTC.
+- Ungültige Eingabe oder ungültiger Zeitraum: 400, unbekanntes Repository: 404, Fehler der GitHub-API: 502, jeweils
+  als Seite mit Meldung.
+
 ## Fehler beim Zugriff auf GitHub
 
 - Repository nicht gefunden: 404.
